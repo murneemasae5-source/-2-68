@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waste Tracking Real-time Dashboard</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <style>
+        body { font-family: 'Sarabun', sans-serif; background-color: #f4f7f6; padding: 20px; text-align: center; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; }
+        .gallon-card { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; }
+        .status-ok { color: #27ae60; font-weight: bold; }
+        .status-warning { color: #f39c12; font-weight: bold; }
+        .status-full { color: #e74c3c; font-weight: bold; background: #ffeaea; border: 1px solid #e74c3c; padding: 5px 10px; border-radius: 5px; }
+        .progress-container { width: 100%; background-color: #eee; border-radius: 10px; margin: 10px 0; }
+        .progress-bar { height: 20px; border-radius: 10px; text-align: center; color: white; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 สถานะความจุแกลลอนของเสีย</h1>
+    <p>ข้อมูลอัปเดตแบบ Real-time จากระบบจัดเก็บ</p>
+    <div id="dashboard">กำลังโหลดข้อมูล...</div>
+</div>
+
+<script>
+    // ⚠️ วางลิงก์ CSV ที่ได้จากการ Publish to web ของ Google Sheets ตรงนี้
+    const public_csv_url = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRTBYP44EWC8G5xVSUtwIdMB9VAqR7zUW5IcUTXvJXxNvThkA3IjMhh2cUpuIHUec4icXWW_mSUsQz2/pub?gid=1620558078&single=true&output=csv';
+
+    function loadData() {
+        Papa.parse(public_csv_url, {
+            download: true,
+            header: true,
+            complete: function(results) {
+                displayData(results.data);
+            }
+        });
+    }
+
+    function displayData(data) {
+        const dashboard = document.getElementById('dashboard');
+        dashboard.innerHTML = '';
+        const limit = 16; // กำหนดความจุสูงสุด 16 ลิตร
+
+        data.forEach(item => {
+            if (!item['รหัสแกลลอน']) return;
+
+            const volume = parseFloat(item['ปริมาณปัจจุบัน']) || 0;
+            const percent = (volume / limit) * 100;
+            let statusClass = 'status-ok';
+            let statusText = '✅ สามารถเทเพิ่มได้';
+
+            if (volume >= 15) {
+                statusClass = 'status-full';
+                statusText = '🚫 เต็ม/ห้ามเทเพิ่ม';
+            } else if (volume >= 12) {
+                statusClass = 'status-warning';
+                statusText = '⚠️ ใกล้เต็มแล้ว';
+            }
+
+            dashboard.innerHTML += `
+                <div class="gallon-card">
+                    <div style="text-align:left;">
+                        <strong>รหัส: ${item['รหัสแกลลอน']}</strong><br>
+                        ปริมาณ: ${volume.toFixed(2)} / ${limit} ลิตร
+                        <div class="progress-container">
+                            <div class="progress-bar" style="width: ${percent}%; background-color: ${volume >= 15 ? '#e74c3c' : (volume >= 12 ? '#f39c12' : '#27ae60')};">
+                                ${percent.toFixed(0)}%
+                            </div>
+                        </div>
+                    </div>
+                    <div class="${statusClass}">${statusText}</div>
+                </div>
+            `;
+        });
+    }
+
+    loadData();
+    setInterval(loadData, 30000); // อัปเดตข้อมูลทุกๆ 30 วินาที
+</script>
+
+</body>
+</html>
